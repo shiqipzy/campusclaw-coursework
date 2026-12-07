@@ -515,7 +515,21 @@ func (a *app) executeTool(ctx context.Context, u identity, convID int64, c candi
 				} `json:"content"`
 				IsError bool `json:"isError"`
 			}
-			err = rpc(ctx, current, "tools/call", map[string]any{"name": tool.Name, "arguments": arguments}, &result)
+			params := map[string]any{"name": tool.Name, "arguments": arguments}
+			if tool.Name == "my_mistake_summary" {
+				if u.Role != "student" || strings.TrimRight(current.BaseURL, "/") != strings.TrimRight(os.Getenv("MCP_BASE_URL"), "/") || os.Getenv("MCP_BASE_URL") == "" {
+					event.Text = "错题摘要仅向本人和内置学情服务开放"
+					break
+				}
+				topics, topicErr := a.weakTopics(ctx, u)
+				if topicErr != nil {
+					event.Status = "error"
+					event.Text = "错题摘要暂不可用"
+					break
+				}
+				params["_meta"] = map[string]any{"confirmed_topics": topics}
+			}
+			err = rpc(ctx, current, "tools/call", params, &result)
 			event.Status = "error"
 			event.Text = "工具执行失败"
 			if err != nil {

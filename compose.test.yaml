@@ -1,0 +1,18 @@
+# Isolated acceptance only. Production never starts this fixture.
+services:
+  api:
+    environment:
+      AI_BASE_URL: http://model-fixture:8070
+      AI_API_KEY: fixture-only
+      EMBEDDING_BASE_URL: http://model-fixture:8070
+      EMBEDDING_MODEL: fixture
+      EMBEDDING_MIN_SCORE: "0.99999"
+  worker:
+    environment:
+      AI_BASE_URL: http://model-fixture:8070
+      AI_API_KEY: fixture-only
+  model-fixture:
+    image: python:3.13-alpine
+    volumes:
+      - ./apitest/model_fixture.py:/model_fixture.py:ro
+    command: ["python", "/model_fixture.py"]

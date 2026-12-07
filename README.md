@@ -1,19 +1,37 @@
 # CampusClaw · 班级学习工作台
 
-在第4课班级材料与可追溯检索上增量实现第5/6课：多个AI助手、提示词模板、知识库引用、技能上传、多轮流式会话，以及独立MCP工具服务。原材料页和单次问答接口继续可用。前端为原生HTML/CSS/JS，后端为Go，MySQL 8.0保存业务数据，Nginx提供同源访问。本次实际使用DeepSeek进行验收。
+面向教师与学生的单学科工作台，提供讲义、可追溯答疑、作业异步批改和错题复习。教师可查看本班提交、改分及知识点统计。
+
+## 小组版入口
+
+- 班级作业与复习在 /classroom.html。讲义在 /，助手和技能配置在 /assistant.html，接口文档在 /swagger/。
+- 配置 DeepSeek 时用服务端环境变量 AI_API_KEY。模型采用 deepseek-flash，即 DeepSeek V4.1 Flash，AI_REASONING_EFFORT=high 打开高推理。Windows 可使用 scripts/start-live.ps1，它用当前 Windows 用户解密项目外的 DPAPI 文件，通过 WSL 启动本机 Compose。
+- MySQL 保存作业、成绩、任务状态及复习。RabbitMQ 连接独立 worker，首次提交返回 202。消费者暂停时仍可提交，失败保留答案并允许重试。教师评分优先。当前作业每份设一道主观题，同一学生保留一次正式提交。
+- Qdrant 与本地 BGE 在启动后逐步建立存量和新增讲义的向量索引，首次启动需下载模型。设置 EMBEDDING_BASE_URL 为空可使用关键词模式。检索校验班级与助手绑定，向量不可用时回退关键词，来源打开可定位对应字符。
+- 在助手页连接内置 campus-tools 后，把 knowledge_hint@campus-tools 和 my_mistake_summary@campus-tools 绑定到相应已启用技能。后者只读取本人确认且仍有效的复习项目。教师数据从工作台的学情和审计查看。
+
+## 本地运行与开发检查
+
+- `make check` 启动独立测试项目，用模型替身验证异步业务。若本机已占用 18083，使用 `make check PORT=18085`。
+- 需要使用真实模型做开发检查时，在单独的 Compose 项目中启动服务。接口与浏览器测试会创建测试数据，需要使用与演示环境不同的项目名和端口。
+- make check-security 需要 gitleaks 和 govulncheck。将 GitHub Actions 的 coursework / gate 设为 main 的必需检查，并启用交叉评审。
+- 应用通过 Docker Compose 在本地运行。执行 `docker compose up -d --build --wait`，然后访问 `http://127.0.0.1:8080/classroom.html`。本机已启动的真实模型演示环境使用 18084 端口。
+- 运行观测使用 docker compose -f compose.yaml -f deploy/observability.compose.yaml up -d prometheus grafana，配置 GRAFANA_ADMIN_PASSWORD 后可打开本机 Grafana 宽屏看板。Prometheus 的 /alerts 查看规则触发情况。
+
+## 个人项目阶段验收与基础使用
 
 ## 快速启动
 
 1. 准备Docker Engine / Docker Desktop（Linux容器）和Compose。
 2. 复制 `.env.example` 为 `.env`，填写数据库密码、账号口令、至少32字符的 `JWT_SECRET`、至少24字符的 `MCP_AUTH_TOKEN`，以及 `AI_API_KEY`。
-3. 运行 `docker compose up --build -d`。
+3. 运行 `docker compose up -d --build --wait`。没有模型凭据时仍可启动并验证登录、作业提交、教师改分和错题复习。真实自动批改和流式答疑需要运行时模型凭据。
 4. 打开 [材料页](http://localhost:8080)、[学习工作台](http://localhost:8080/assistant.html) 或 [Swagger](http://localhost:8080/swagger/)。
 
 预置 `teacher_a`（A班教师）、`student_a1`（A班学生）、`student_b1`（B班学生）。设置 `TEACHER_B_PASSWORD` 后增加B班教师 `teacher_b`。口令来自本机 `.env`，不写在仓库和报告中。修改种子环境变量不会覆盖已有账号口令。
 
 教师上传数学讲义，在“MCP工具”连接预置 `campus-tools`，再把技能和材料绑定到助手。也可运行 `python scripts/setup_demo.py`：幂等创建一份数学示例讲义，将已有解题助手和内置技能接到真实工具，不覆盖已有材料。
 
-Compose包含web、api、db、mcp-demo四个服务，仅web映射 `127.0.0.1:${WEB_PORT:-8080}`；其余服务仅内部互通。数据库和上传卷持久化；日常使用 `docker compose down` 停止，不要附带删除数据卷的 `-v`。
+Compose 默认仅 web 映射 `127.0.0.1:${WEB_PORT:-8080}`；其余服务仅内部互通。数据库和上传卷持久化；日常使用 `docker compose down` 停止，不要附带删除数据卷的 `-v`。
 
 Windows可以在WSL项目目录执行Compose，也可运行 `powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1`；脚本以隐藏进程保持WSL运行，停止用 `scripts/stop-local.ps1`。手工演示可保持 `docker compose up` 前台窗口开启。重新创建API容器后若代理仍缓存旧地址，执行 `docker compose exec web nginx -s reload`。
 
@@ -24,7 +42,7 @@ Windows可以在WSL项目目录执行Compose，也可运行 `powershell -Executi
 - 每次只在助手绑定且启用的技能里按适用条件计分，至多选一项；同分较小ID优先；0分不选择。启停和绑定下一轮立即生效。
 - 会话新建时锁定本班已启用助手；助手停用后已有会话仍可继续，客户端不能通过请求体换助手或班级。
 - 回答前检索本班且绑定材料，最多4片、每片800字；最近6条历史每条500字。角色与选中技能说明进system，资料进user。
-- 无命中仍请求真实模型，引用为空并过滤无效编号。沿用MySQL ngram词面全文检索，尚无向量/混合检索。
+- 无命中仍请求真实模型，引用为空并过滤无效编号。使用 MySQL ngram 与 Qdrant 融合排序，可回退到关键词。
 - 最终正文采用上游真实SSE；meta、tool_calls先于delta，保存消息后才发done。Nginx关闭代理缓冲。
 
 技能是课程自定义配置文本，不执行上传文件中的代码，也不等同于Agent Skills标准目录。名称含“解题引导”时加入不给最终答案的约束；本次真实题目通过不等于所有输出都能形式化保证。
@@ -46,7 +64,7 @@ Windows可以在WSL项目目录执行Compose，也可运行 `powershell -Executi
 
 ## API与实际LLM请求
 
-完整入参、出参、认证和错误码见 [OpenAPI](http://localhost:8080/openapi.json) 和 [Swagger](http://localhost:8080/swagger/)。`api_docs.go` 的apiOperation是代码内的可执行文档注解，生成35项操作。Swagger静态资源随仓库提供，无运行时CDN依赖。
+完整入参、出参、认证和错误码见 [OpenAPI](http://localhost:8080/openapi.json) 和 [Swagger](http://localhost:8080/swagger/)。`api_docs.go` 的apiOperation是代码内的可执行文档注解，生成 API 操作清单。Swagger静态资源随仓库提供，无运行时CDN依赖。
 
 | 功能 | 主要入口 |
 |---|---|

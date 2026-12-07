@@ -216,6 +216,7 @@ func readInput(w http.ResponseWriter, r *http.Request, dst any) bool {
 func (a *app) teacher(w http.ResponseWriter, r *http.Request) (identity, bool) {
 	u, ok := a.requireUser(w, r)
 	if ok && u.Role != "teacher" {
+		a.auditDenied(r, u)
 		fail(w, 403, "teacher required")
 		ok = false
 	}

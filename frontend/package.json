@@ -1,0 +1,14 @@
+{
+  "name": "campusclaw-classroom",
+  "private": true,
+  "scripts": {
+    "build": "esbuild classroom.jsx --bundle --minify --outfile=dist/classroom.js"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1"
+  }
+}

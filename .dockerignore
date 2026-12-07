@@ -1,5 +1,7 @@
 .env
 .git
+**/node_modules
+frontend/dist
 node_modules
 deliverables
 uploads

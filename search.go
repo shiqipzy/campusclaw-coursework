@@ -24,6 +24,7 @@ type knowledgeChunk struct {
 }
 
 type searchHit struct {
+	body        string
 	ChunkID     int64   `json:"chunk_id"`
 	MaterialID  int64   `json:"material_id"`
 	Title       string  `json:"title"`
@@ -36,8 +37,9 @@ type searchHit struct {
 }
 
 type searchResponse struct {
-	Hits    []searchHit `json:"hits"`
-	Message string      `json:"message,omitempty"`
+	Hits      []searchHit `json:"hits"`
+	Message   string      `json:"message,omitempty"`
+	Retrieval string      `json:"retrieval,omitempty"`
 }
 
 // chunkText keeps offsets in the original text so each result can be traced
@@ -161,6 +163,7 @@ func (a *app) searchKnowledge(w http.ResponseWriter, r *http.Request) {
 			serverFailure(w, err)
 			return
 		}
+		h.body = body
 		h.Excerpt = excerpt(body)
 		h.MaterialURL = fmt.Sprintf("/api/materials/%d", h.MaterialID)
 		response.Hits = append(response.Hits, h)
@@ -168,6 +171,12 @@ func (a *app) searchKnowledge(w http.ResponseWriter, r *http.Request) {
 	if err := rows.Err(); err != nil {
 		serverFailure(w, err)
 		return
+	}
+	rows.Close()
+	if r.URL.Query().Get("retrieval") == "keyword" {
+		response.Retrieval = "keyword"
+	} else {
+		response.Hits, response.Retrieval = a.hybrid(r.Context(), u.ClassID, 0, query, "", response.Hits, searchLimit)
 	}
 	if len(response.Hits) == 0 {
 		response.Message = noResults

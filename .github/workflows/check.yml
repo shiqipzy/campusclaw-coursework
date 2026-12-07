@@ -1,0 +1,36 @@
+name: coursework
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare isolated fixtures
+        run: cp .env.example .env
+      - name: Functional gate
+        run: make check
+      - name: Install scanners
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          go install github.com/zricethezav/gitleaks/v8@v8.24.3
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Security gate
+        run: make check-security
+      - name: Build revision-marked images
+        run: make build
+      - name: Show Compose diagnostics
+        if: failure()
+        run: docker compose -p campusclaw_check ps
