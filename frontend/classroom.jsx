@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './classroom.css';
 
@@ -173,11 +173,15 @@ function Classroom({user, onLogout}) {
   const [tab, setTab] = useState('assignments');
   const [items, setItems] = useState([]);
   const [phase, setPhase] = useState('loading');
+  const activeTab = useRef(tab);
+  activeTab.current = tab;
   async function refresh(section = tab) {
     try {
-      setItems(await api('/' + section));
+      const data = await api('/' + section);
+      if (activeTab.current !== section) return;
+      setItems(data);
       setPhase('');
-    } catch (e) { setPhase(e.message); }
+    } catch (e) { if (activeTab.current === section) setPhase(e.message); }
   }
   useEffect(() => {
     const controller = new AbortController();
