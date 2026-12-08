@@ -1,0 +1,32 @@
+:root { color-scheme: light; font-family: "Microsoft YaHei",system-ui,sans-serif; color:#172a24; background:#eef3ed; }
+* { box-sizing:border-box; }
+body { margin:0; }
+header { background:#123f36; color:#fff; padding: clamp(1rem,4vw,2rem) max(1rem,calc((100% - 64rem)/2)); display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; }
+header strong { font-size:1.35rem; }
+header span { display:block; font-size:.85rem; margin-top:.25rem; color:#e0eee9; }
+nav { display:flex; gap:.8rem; flex-wrap:wrap; align-items:center; }
+header a { color:#fff; }
+main { width:min(64rem,calc(100% - 2rem)); margin:2rem auto; }
+.signin { max-width:26rem; margin:10vh auto; }
+h1 { font-size:clamp(1.8rem,5vw,2.6rem); margin:.25rem 0 1.2rem; }
+h2 { font-size:1.25rem; margin:.4rem 0; }
+.eyebrow { font-size:.82rem; color:#246353; font-weight:700; }
+.subtle { color:#475c54; }
+.tabs,.panel,.cards { margin:1.2rem 0; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,27rem),1fr)); gap:1rem; align-items:start; }
+article,.panel { background:#fff; padding:clamp(1rem,3vw,1.5rem); border-radius:1rem; border:1px solid #cbdad3; min-width:0; }
+form { display:grid; gap:.75rem; justify-items:start; margin:1rem 0; }
+label { display:grid; gap:.35rem; width:100%; }
+textarea,input,button { font:inherit; }
+textarea,input { border:1px solid #8da39b; background:#fbfdfb; border-radius:.5rem; padding:.6rem; width:100%; color:inherit; }
+textarea { min-height:5rem; resize:vertical; }
+button { border:0; border-radius:.5rem; padding:.65rem .95rem; background:#17604f; color:#fff; cursor:pointer; }
+button:disabled { opacity:.65; }
+button.secondary { background:#dcece5; color:#183e32; }
+summary { cursor:pointer; color:#185b4b; font-weight:700; margin:.75rem 0; }
+.fields { display:flex; flex-wrap:wrap; gap:.75rem; }
+.fields label { width:auto; }
+.task { margin-top:1rem; padding-top:.6rem; border-top:1px solid #d9e4de; }
+.content { white-space:pre-wrap; overflow-wrap:anywhere; }
+.error { color:#982c24; }
+:focus-visible { outline:3px solid #b27923; outline-offset:2px; }

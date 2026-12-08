@@ -1,0 +1,11 @@
+groups:
+  - name: campusclaw
+    rules:
+      - alert: CampusClawSkillFailure
+        expr: sum by (skill) (increase(campusclaw_skill_invocations_total{status="error"}[5m])) >= 1
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "CampusClaw 技能 {{ $labels.skill }} 调用失败"
+          description: "查看本班操作审计与任务状态，然后复跑失败场景。"

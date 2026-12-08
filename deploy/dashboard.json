@@ -1,0 +1,100 @@
+{
+  "uid": "campusclaw",
+  "title": "CampusClaw 运行状态",
+  "schemaVersion": 40,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "技能调用量",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "campusclaw"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (skill) (rate(campusclaw_skill_invocations_total[5m]))",
+          "legendFormat": "{{skill}}"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "技能错误率",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "campusclaw"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (skill) (rate(campusclaw_skill_invocations_total{status=\"error\"}[5m])) / clamp_min(sum by (skill) (rate(campusclaw_skill_invocations_total[5m])), 0.0001)",
+          "legendFormat": "{{skill}}"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "接口 P95",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "campusclaw"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, route) (rate(campusclaw_http_seconds_bucket[5m])))",
+          "legendFormat": "{{route}}"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "批改队列深度",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "campusclaw"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "campusclaw_queue_depth",
+          "legendFormat": "等待或执行中的任务"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      }
+    }
+  ]
+}

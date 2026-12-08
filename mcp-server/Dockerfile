@@ -1,10 +1,12 @@
-FROM golang:1.25-alpine AS build
+FROM golang:1.26.11-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY mcp-server ./mcp-server
 RUN CGO_ENABLED=0 go build -trimpath -o /mcp-demo ./mcp-server
 FROM alpine:3.22
+ARG APP_REVISION=local
+LABEL org.opencontainers.image.revision=$APP_REVISION
 RUN addgroup -S app && adduser -S -G app app
 USER app
 COPY --from=build /mcp-demo /mcp-demo

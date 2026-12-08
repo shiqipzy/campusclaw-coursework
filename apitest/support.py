@@ -1,5 +1,11 @@
 import json, urllib.request, urllib.error, subprocess, shlex, re, time
 from pathlib import Path
+from urllib.parse import urlsplit
+
+def require_test_target(base, project):
+    if project == 'campusclaw_live' or urlsplit(base).port == 18084:
+        raise SystemExit('Use a separate Compose project and port for tests that create data.')
+
 class Context:
     def __init__(self,base,project):
         self.root=Path(__file__).resolve().parents[1];self.base=base;self.project=project

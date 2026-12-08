@@ -3,6 +3,7 @@ uploads/
 data/
 *.exe
 node_modules/
+frontend/dist/
 scripts/__pycache__/
 deliverables/
 apitest/**/__pycache__/

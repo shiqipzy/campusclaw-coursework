@@ -1,13 +1,15 @@
 """Run URL-organized API cases against a dedicated Compose acceptance stack."""
 import argparse, importlib.util, json, time, traceback, html
 from pathlib import Path
-from support import Context
+from support import Context, require_test_target
 
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--base-url',default='http://127.0.0.1:18081')
     parser.add_argument('--project',default='campusclaw_acceptance')
-    args=parser.parse_args();ctx=Context(args.base_url,args.project)
+    args=parser.parse_args()
+    require_test_target(args.base_url,args.project)
+    ctx=Context(args.base_url,args.project)
     files=[]
     for path in (Path(__file__).parent/'cases').rglob('*.py'):
         spec=importlib.util.spec_from_file_location('case_'+str(len(files)),path)

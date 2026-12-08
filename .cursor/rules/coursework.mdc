@@ -1,0 +1,6 @@
+---
+description: CampusClaw 课程项目的七类代码核查
+alwaysApply: true
+---
+
+执行仓库根目录 AGENTS.md 的接口入口、业务逻辑、数据库、公共函数、错误处理、安全和性能检查。评审记录写清检查手段、对象、判据和实测结果。

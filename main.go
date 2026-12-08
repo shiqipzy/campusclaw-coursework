@@ -14,10 +14,12 @@ import (
 	"mime"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -90,6 +92,13 @@ func main() {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		log.Fatal(err)
 	}
+	runtime, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if os.Getenv("RUN_MODE") == "worker" {
+		a := &app{db: db}
+		a.runQueue(runtime, true)
+		return
+	}
 	if err := initDatabase(ctx, db, dir); err != nil {
 		log.Fatal(err)
 	}
@@ -101,9 +110,23 @@ func main() {
 		log.Fatal(err)
 	}
 	a := &app{db: db, uploadDir: dir, maxFile: envInt("MAX_FILE_BYTES", 5<<20), tokenTTL: time.Duration(envInt("TOKEN_HOURS", 8)) * time.Hour, jwtSecret: []byte(secret), dummyHash: dummy}
+	if err := initAssignments(ctx, db); err != nil {
+		log.Fatal(err)
+	}
+	go a.runQueue(runtime, false)
+	go a.indexVectors(runtime)
 	addr := envDefault("ADDR", ":8081")
 	log.Printf("listening on %s", addr)
-	log.Fatal(http.ListenAndServe(addr, a.routes()))
+	server := &http.Server{Addr: addr, Handler: a.routes(), ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		<-runtime.Done()
+		ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+		defer cancel()
+		_ = server.Shutdown(ctx)
+	}()
+	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
 }
 
 func envDefault(key, fallback string) string {
@@ -122,12 +145,21 @@ func envInt(key string, fallback int64) int64 {
 func (a *app) routes() http.Handler {
 	mux := http.NewServeMux()
 	a.learningRoutes(mux)
+	a.assignmentRoutes(mux)
+	a.metricsRoutes(mux)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK); io.WriteString(w, "ok\n") })
+	mux.HandleFunc("GET /ready", func(w http.ResponseWriter, r *http.Request) {
+		if err := a.db.PingContext(r.Context()); err != nil {
+			fail(w, 503, "database unavailable")
+			return
+		}
+		_, _ = io.WriteString(w, "ready")
+	})
 	mux.HandleFunc("POST /api/login", a.login)
 	mux.HandleFunc("POST /api/logout", a.logout)
 	mux.HandleFunc("GET /api/me", a.me)
 	mux.HandleFunc("GET /api/materials", a.listMaterials)
-	mux.HandleFunc("GET /api/search", a.searchKnowledge)
+	mux.HandleFunc("GET /api/search", measured("search", a.searchKnowledge))
 	mux.HandleFunc("POST /api/ask", a.askKnowledge)
 	mux.HandleFunc("POST /api/materials", a.upload)
 	mux.HandleFunc("GET /api/materials/{id}", a.getMaterial)

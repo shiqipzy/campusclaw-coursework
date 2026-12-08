@@ -60,18 +60,18 @@ def server_get(c):
 
 def server_connect(c):
     sid=c.state['server'];one=c.http('POST',f'/api/mcp/servers/{sid}/connect');two=c.http('POST',f'/api/mcp/servers/{sid}/connect')
-    assert one['connected'] and len(one['tools'])==len(two['tools'])==2
-    assert {t['name'] for t in two['tools']}=={'formula_hint','unit_convert'}
-    assert c.sql(f'SELECT connected,JSON_LENGTH(tools_json) FROM mcp_servers WHERE id={sid};')=='1\t2'
+    assert one['connected'] and len(one['tools'])==len(two['tools'])==4
+    assert {t['name'] for t in two['tools']}=={'formula_hint','unit_convert','knowledge_hint','my_mistake_summary'}
+    assert c.sql(f'SELECT connected,JSON_LENGTH(tools_json) FROM mcp_servers WHERE id={sid};')=='1\t4'
     assert c.shell('exec -T mcp-demo wget -q -O - http://127.0.0.1:8090/health')=='ok'
-    assert len(c.rpc('tools/list',{})['result']['tools'])==2
+    assert len(c.rpc('tools/list',{})['result']['tools'])==4
     value=c.rpc('tools/call',{'name':'unit_convert','arguments':{'value':2,'from':'m','to':'cm'}})
     assert '200 cm' in value['result']['content'][0]['text']
     c.evidence['mcp_direct']=value
     return '真实容器/health、initialize、tools/list、tools/call通过；连续连接不翻倍'
 
 def server_tools(c):
-    tools=c.http('GET',f'/api/mcp/servers/{c.state["server"]}/tools');assert len(tools)==2
+    tools=c.http('GET',f'/api/mcp/servers/{c.state["server"]}/tools');assert len(tools)==4
     assert all(t['description'] and t['inputSchema']['type']=='object' for t in tools)
     c.evidence['tools']=tools
     return '名称、完整说明和输入JSON Schema均来自发现结果'
